@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIHEALT - Sistem Informasi Health and Activity</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js untuk Statistik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            DEFAULT: '#1769D2',
+                            dark: '#1254A8',
+                            light: '#E8F1FC',
+                            soft: '#3B82F6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar agar rapi seperti aplikasi mobile asli */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Rasio Smartphone 9:19.5 */
+        .mobile-frame {
+            width: 100%;
+            max-width: 390px;
+            height: 844px;
+            max-height: 92vh;
+            aspect-ratio: 9 / 19.5;
+        }
+
+        @media (max-width: 480px) {
+            .mobile-frame {
+                max-width: 100%;
+                height: 100vh;
+                max-height: 100vh;
+                border-radius: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            body {
+                padding: 0 !important;
+            }
+        }
+
+        /* Animasi perpindahan halaman */
+        .page-transition {
+            animation: fadeIn 0.22s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Animasi denyut indikator GPS */
+        @keyframes pulseRing {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.4); opacity: 0; }
+        }
+        .gps-pulse::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background-color: #1769D2;
+            animation: pulseRing 1.8s infinite;
+        }
+        .gps-pulse-green::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background-color: #10B981;
+            animation: pulseRing 1.8s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-200 dark:bg-slate-950 flex flex-col items-center justify-center min-h-screen p-4 font-sans transition-colors duration-300">
+
+    <!-- Container Smartphone (Rasio 9:19.5) -->
+    <div id="phone-container" class="mobile-frame bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-[44px] shadow-2xl border-[8px] border-slate-900 dark:border-slate-800 relative overflow-hidden flex flex-col">
+
+        <!-- Status Bar Mobile -->
+        <div class="h-11 px-7 pt-2 flex items-center justify-between text-xs font-semibold shrink-0 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-md z-30">
+            <span id="clock-time">09:41</span>
+            <!-- Dynamic Island / Notch -->
+            <div class="w-24 h-5 bg-slate-900 dark:bg-black rounded-full mx-auto"></div>
+            <div class="flex items-center gap-1.5">
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="battery-full" class="w-4 h-4"></i>
+            </div>
+        </div>
+
+        <!-- Area Konten Utama (Scrollable) -->
+        <main id="app-content" class="flex-1 overflow-y-auto no-scrollbar relative pb-24">
+            <!-- Halaman akan di-render di sini oleh JavaScript -->
+        </main>
+
+        <!-- Bottom Navigation (Konsisten pada halaman utama) -->
+        <nav id="bottom-nav" class="absolute bottom-0 left-0 right-0 h-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800 px-6 pb-2 flex items-center justify-between z-30 transition-all duration-300">
+            <button onclick="navigateTo('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center gap-1 text-primary w-14">
+                <i data-lucide="home" class="w-5 h-5"></i>
+                <span class="text-[11px] font-semibold">Home</span>
+            </button>
+            <button onclick="navigateTo('riwayat')" data-nav="riwayat" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 w-14">
+                <i data-lucide="history" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">Riwayat</span>
+            </button>
+            <!-- Tombol Cepat Tengah (Mulai Olahraga) -->
+            <button onclick="navigateTo('pilih-olahraga')" class="w-12 h-12 -mt-6 rounded-full bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/35 flex items-center justify-center transition-transform active:scale-95 border-4 border-white dark:border-slate-900">
+                <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+            </button>
+            <button onclick="navigateTo('teman')" data-nav="teman" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 w-14">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">Teman</span>
+            </button>
+            <button onclick="navigateTo('profil')" data-nav="profil" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 w-14">
+                <i data-lucide="user" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">Profil</span>
+            </button>
+        </nav>
+
+        <!-- Modal Izin Lokasi (untuk GPS Tracking) -->
+        <div id="location-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+            <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-xs shadow-2xl text-center page-transition">
+                <div class="w-14 h-14 bg-primary-light dark:bg-primary/20 text-primary rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="map-pin" class="w-7 h-7"></i>
+                </div>
+                <h3 class="text-lg font-bold mb-2">Izin Akses Lokasi</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
+                    SIHEALT membutuhkan akses GPS untuk melacak rute, jarak tempuh, dan kecepatan aktivitas <span id="modal-sport-name" class="font-semibold text-primary"></span> Anda secara akurat.
+                </p>
+                <div class="flex flex-col gap-2.5">
+                    <button onclick="grantLocationAndStart()" class="w-full py-3 bg-primary hover:bg-primary-dark text-white rounded-2xl text-sm font-semibold transition active:scale-95">
+                        Izinkan & Mulai
+                    </button>
+                    <button onclick="closeLocationModal()" class="w-full py-2.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-2xl text-sm font-medium">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Dinamis (Notifikasi, Rincian, Tambah Jadwal, Tambah Target) -->
+        <div id="dynamic-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end justify-center"></div>
+
+        <!-- Custom Toast / Notifikasi Box -->
+        <div id="toast" class="hidden absolute top-14 left-4 right-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-3 rounded-2xl shadow-xl z-[60] flex items-center gap-3 text-xs font-medium page-transition">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-primary shrink-0"></i>
+            <span id="toast-message">Pesan notifikasi</span>
+        </div>
+
+        <!-- Modal Tambah Teman -->
+        <div id="add-friend-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end justify-center">
+            <div class="bg-white dark:bg-slate-800 rounded-t-[32px] p-6 w-full shadow-2xl page-transition max-h-[80%] flex flex-col">
+                <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mb-4"></div>
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-base font-bold">Tambah Teman Baru</h3>
+                    <button onclick="closeAddFriendModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative mb-4">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                    <input type="text" placeholder="Cari username atau nama..." class="w-full pl-10 pr-4 py-2.5 bg-slate-100 dark:bg-slate-700/70 rounded-2xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/50">
+                </div>
+                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Rekomendasi Pengguna</p>
+                <div id="suggested-friends-list" class="space-y-2.5 overflow-y-auto no-scrollbar pb-2"></div>
+            </div>
+        </div>
+
+        <!-- Home Indicator iOS/Android -->
+        <div class="h-5 w-full flex items-center justify-center bg-transparent pointer-events-none absolute bottom-1 z-40">
+            <div class="w-28 h-1 bg-slate-300 dark:bg-slate-700 rounded-full"></div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- LOGIKA APLIKASI & DATA MOCK (JAVASCRIPT)   -->
+    <!-- ========================================== -->
+    <script>
+        // --- State Aplikasi ---
+        const state = {
+            currentPage: 'home',
+            previousPage: 'riwayat',
+            darkMode: false,
+            selectedSport: 'Lari',
+            selectedScheduleDay: 'Rab',
+            statsFilter: 'mingguan',
+            selectedActivity: null,
+            activityOwnerName: 'Aby',
+            unreadNotif: true,
+            notifications: [
+                { id: 1, title: 'Pengingat Jadwal', desc: 'Lari pagi dimulai pukul 06:00 WIB di Lapangan Dadaha.', time: '10 mnt lalu', icon: 'calendar', read: false },
+                { id: 2, title: 'Sapaan Teman', desc: 'Dimas Pratama memberi semangat untuk target minggu ini!', time: '1 jam lalu', icon: 'heart', read: false },
+                { id: 3, title: 'Target Tercapai', desc: 'Selamat! Target Frekuensi Olahraga minggu ini sudah 100%.', time: '3 jam lalu', icon: 'award', read: false }
+            ],
+            sports: [
+                { name: 'Jogging', icon: 'footprints', desc: 'Tempo santai', isOutdoor: true },
+                { name: 'Lari', icon: 'zap', desc: 'Kardio intensif', isOutdoor: true },
+                { name: 'Bersepeda', icon: 'bike', desc: 'Rute jalan raya', isOutdoor: true },
+                { name: 'Jalan Kaki', icon: 'person-standing', desc: 'Aktivitas ringan', isOutdoor: true },
+                { name: 'Fitness', icon: 'dumbbell', desc: 'Latihan kekuatan', isOutdoor: false }
+            ],
+            weeklyDistanceBreakdown: [
+                { sport: 'Bersepeda', value: '18.2 km', icon: 'bike' },
+                { sport: 'Lari', value: '6.4 km', icon: 'zap' }
+            ],
+            weeklyDurationBreakdown: [
+                { sport: 'Fitness', value: '55 mnt', icon: 'dumbbell' },
+                { sport: 'Bersepeda', value: '52 mnt', icon: 'bike' },
+                { sport: 'Jalan Kaki', value: '45 mnt', icon: 'person-standing' },
+                { sport: 'Lari', value: '38 mnt', icon: 'zap' },
+                { sport: 'Jogging', value: '20 mnt', icon: 'footprints' }
+            ],
+            tracking: {
+                active: false,
+                paused: false,
+                seconds: 0,
+                distance: 0.0,
+                speed: 0.0,
+                interval: null
+            },
+            settings: {
+                notifPush: true,
+                voiceGuide: true,
+                unitKm: true,
+                shareLiveLocation: true
+            },
+            schedules: [
+                { id: 1, sport: 'Lari', day: 'Rab', time: '06:00 WIB', location: 'Lapangan Dadaha', status: 'Mendatang' },
+                { id: 2, sport: 'Bersepeda', day: 'Rab', time: '16:30 WIB', location: 'Alun-Alun Kota', status: 'Mendatang' },
+                { id: 3, sport: 'Fitness', day: 'Kam', time: '18:00 WIB', location: 'SIHEALT Gym Center', status: 'Mendatang' },
+                { id: 4, sport: 'Jogging', day: 'Sab', time: '06:30 WIB', location: 'Taman Kota', status: 'Mendatang' }
+            ],
+            targets: [
+                { id: 1, title: 'Lari Bulanan', current: 32.5, goal: 50, unit: 'km', period: 'Desember 2026', status: 'Berjalan' },
+                { id: 2, title: 'Durasi Mingguan', current: 210, goal: 240, unit: 'menit', period: 'Minggu Ini', status: 'Berjalan' },
+                { id: 3, title: 'Frekuensi Olahraga', current: 5, goal: 5, unit: 'sesi', period: 'Minggu Ini', status: 'Tercapai' }
+            ],
+            history: [
+                { id: 1, sport: 'Lari', icon: 'zap', date: '20 Des 2026 • 06:15', distance: '6.4 km', duration: '38 mnt', pace: '5:56 /km', calories: '385 kkal' },
+                { id: 2, sport: 'Bersepeda', icon: 'bike', date: '18 Des 2026 • 16:40', distance: '18.2 km', duration: '52 mnt', pace: '21.0 km/j', calories: '510 kkal' },
+                { id: 3, sport: 'Jalan Kaki', icon: 'person-standing', date: '16 Des 2026 • 07:00', distance: '4.1 km', duration: '45 mnt', pace: '10:58 /km', calories: '180 kkal' },
+                { id: 4, sport: 'Fitness', icon: 'dumbbell', date: '14 Des 2026 • 18:10', distance: '-', duration: '55 mnt', pace: '340 kkal', calories: '340 kkal' },
+                { id: 5, sport: 'Jogging', icon: 'footprints', date: '12 Des 2026 • 06:30', distance: '5.0 km', duration: '34 mnt', pace: '6:48 /km', calories: '290 kkal' }
+            ],
+            friends: [
+                {
+                    id: 1, name: 'Rina Wijaya', username: '@rinawijaya', avatar: 'RW', color: 'bg-blue-500', status: 'Selesai Lari 5 km', time: '15 mnt lalu', active: true,
+                    history: [
+                        { id: 1001, sport: 'Lari', icon: 'zap', date: 'Hari ini • 06:30', distance: '5.0 km', duration: '31 mnt', pace: '6:12 /km', calories: '310 kkal' },
+                        { id: 1002, sport: 'Jogging', icon: 'footprints', date: '18 Des 2026 • 16:45', distance: '3.5 km', duration: '24 mnt', pace: '6:51 /km', calories: '215 kkal' },
+                        { id: 1003, sport: 'Jalan Kaki', icon: 'person-standing', date: '15 Des 2026 • 07:00', distance: '4.2 km', duration: '40 mnt', pace: '9:31 /km', calories: '190 kkal' }
+                    ]
+                },
+                {
+                    id: 2, name: 'Dimas Pratama', username: '@dimasprt', avatar: 'DP', color: 'bg-sky-500', status: 'Sedang Bersepeda', time: 'Aktif sekarang', active: true,
+                    history: [
+                        { id: 2001, sport: 'Bersepeda', icon: 'bike', date: 'Hari ini • 07:10', distance: '14.2 km', duration: '42 mnt', pace: '20.3 km/j', calories: '430 kkal' },
+                        { id: 2002, sport: 'Bersepeda', icon: 'bike', date: '19 Des 2026 • 16:00', distance: '22.0 km', duration: '65 mnt', pace: '20.3 km/j', calories: '640 kkal' }
+                    ]
+                },
+                {
+                    id: 3, name: 'Siti Aisyah', username: '@sitiaisyah', avatar: 'SA', color: 'bg-indigo-500', status: 'Target bulanan tercapai!', time: '2 jam lalu', active: false,
+                    history: [
+                        { id: 3001, sport: 'Fitness', icon: 'dumbbell', date: 'Kemarin • 18:00', distance: '-', duration: '50 mnt', pace: '310 kkal', calories: '310 kkal' },
+                        { id: 3002, sport: 'Lari', icon: 'zap', date: '17 Des 2026 • 06:15', distance: '6.0 km', duration: '36 mnt', pace: '6:00 /km', calories: '365 kkal' }
+                    ]
+                },
+                {
+                    id: 4, name: 'Fajar Nugroho', username: '@fajarnug', avatar: 'FN', color: 'bg-slate-500', status: 'Jogging di Taman Kota', time: 'Kemarin', active: false,
+                    history: [
+                        { id: 4001, sport: 'Jogging', icon: 'footprints', date: 'Kemarin • 06:40', distance: '4.5 km', duration: '30 mnt', pace: '6:40 /km', calories: '265 kkal' }
+                    ]
+                }
+            ],
+            suggestedFriends: [
+                {
+                    id: 101, name: 'Andi Saputra', username: '@andisaputra', avatar: 'AS', color: 'bg-emerald-500', status: 'Aktif 1 jam lalu', time: 'Baru bergabung', active: false,
+                    history: [{ id: 5001, sport: 'Lari', icon: 'zap', date: '19 Des 2026 • 06:20', distance: '4.0 km', duration: '26 mnt', pace: '6:30 /km', calories: '245 kkal' }]
+                },
+                {
+                    id: 102, name: 'Nadia Putri', username: '@nadiaputri', avatar: 'NP', color: 'bg-purple-500', status: 'Selesai Fitness', time: '3 jam lalu', active: true,
+                    history: [{ id: 6001, sport: 'Fitness', icon: 'dumbbell', date: 'Hari ini • 08:00', distance: '-', duration: '45 mnt', pace: '280 kkal', calories: '280 kkal' }]
+                },
+                {
+                    id: 103, name: 'Reza Mahendra', username: '@rezamah', avatar: 'RM', color: 'bg-amber-500', status: 'Bersepeda 10 km', time: 'Kemarin', active: false,
+                    history: [{ id: 7001, sport: 'Bersepeda', icon: 'bike', date: 'Kemarin • 16:30', distance: '10.0 km', duration: '32 mnt', pace: '18.7 km/j', calories: '310 kkal' }]
+                }
+            ],
+            selectedFriend: null,
+            friendSearchQuery: ''
+        };
+
+        let chartInstance = null;
+
+        // --- Fungsi Utilitas ---
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        function openDynamicModal(html) {
+            const modal = document.getElementById('dynamic-modal');
+            modal.innerHTML = html;
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeDynamicModal() {
+            const modal = document.getElementById('dynamic-modal');
+            modal.classList.add('hidden');
+            modal.innerHTML = '';
+        }
+
+        function toggleDarkMode() {
+            state.darkMode = !state.darkMode;
+            if (state.darkMode) {
+                document.documentElement.classList.add('dark');
+                showToast('Dark Mode diaktifkan');
+            } else {
+                document.documentElement.classList.remove('dark');
+                showToast('Light Mode diaktifkan');
+            }
+            if (state.currentPage === 'statistik') renderStatistik();
+            if (state.currentPage === 'profil') renderProfil();
+            if (state.currentPage === 'pengaturan') renderPengaturan();
+            lucide.createIcons();
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('clock-time').innerText = `${h}:${m}`;
+        }
+        setInterval(updateClock, 30000);
+        updateClock();
+
+        // --- Navigasi Antar Halaman ---
+        function navigateTo(page) {
+            if (page !== 'gps-tracking' && page !== 'fitness-timer' && state.tracking.interval) {
+                clearInterval(state.tracking.interval);
+                state.tracking.interval = null;
+                state.tracking.active = false;
+            }
+            state.currentPage = page;
+            const nav = document.getElementById('bottom-nav');
+            const mainEl = document.getElementById('app-content');
+
+            // Sembunyikan bottom nav & hapus padding bawah pada halaman fokus
+            const hideNavPages = ['gps-tracking', 'fitness-timer', 'pilih-olahraga', 'live-tracking-teman'];
+            if (hideNavPages.includes(page)) {
+                nav.classList.add('translate-y-full', 'opacity-0', 'pointer-events-none');
+                mainEl.classList.remove('pb-24');
+            } else {
+                nav.classList.remove('translate-y-full', 'opacity-0', 'pointer-events-none');
+                mainEl.classList.add('pb-24');
+            }
+
+            // Update status aktif pada bottom nav
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const target = btn.getAttribute('data-nav');
+                if (target === page) {
+                    btn.classList.remove('text-slate-400', 'dark:text-slate-500');
+                    btn.classList.add('text-primary');
+                } else {
+                    btn.classList.add('text-slate-400', 'dark:text-slate-500');
+                    btn.classList.remove('text-primary');
+                }
+            });
+
+            document.getElementById('app-content').scrollTop = 0;
+
+            switch (page) {
+                case 'home': renderHome(); break;
+                case 'pilih-olahraga': renderPilihOlahraga(); break;
+                case 'gps-tracking': renderGPSTracking(); break;
+                case 'fitness-timer': renderFitnessTimer(); break;
+                case 'jadwal': renderJadwal(); break;
+                case 'target': renderTarget(); break;
+                case 'statistik': renderStatistik(); break;
+                case 'riwayat': renderRiwayat(); break;
+                case 'detail-aktivitas': renderDetailAktivitas(); break;
+                case 'teman': renderTeman(); break;
+                case 'profil-teman': renderProfilTeman(); break;
+                case 'live-tracking-teman': renderLiveTrackingTeman(); break;
+                case 'profil': renderProfil(); break;
+                case 'pengaturan': renderPengaturan(); break;
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // HALAMAN 1 — HOME (DASHBOARD)
+        // ==========================================
+        function renderHome() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <!-- Header: Logo, Sapaan & Notifikasi -->
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-white shadow-md shadow-primary/30">
+                                <i data-lucide="activity" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold tracking-widest text-primary uppercase">SIHEALT</div>
+                                <h1 class="text-base font-bold leading-tight">Halo, Aby 👋</h1>
+                            </div>
+                        </div>
+                        <button onclick="openNotificationsModal()" class="relative w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm">
+                            <i data-lucide="bell" class="w-4.5 h-4.5 text-slate-600 dark:text-slate-300"></i>
+                            ${state.unreadNotif ? '<span class="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full border-2 border-white dark:border-slate-800"></span>' : ''}
+                        </button>
+                    </div>
+
+                    <!-- Card Ringkasan Target & Progress Bar -->
+                    <div class="bg-primary text-white rounded-3xl p-5 shadow-lg shadow-primary/25 relative overflow-hidden">
+                        <div class="absolute -right-6 -top-6 w-28 h-28 bg-white/10 rounded-full"></div>
+                        <div class="flex justify-between items-start mb-4 relative">
+                            <div>
+                                <p class="text-xs text-blue-100 font-medium">Target Lari Bulanan</p>
+                                <h2 class="text-2xl font-extrabold mt-0.5">32.5 <span class="text-sm font-medium text-blue-100">/ 50 km</span></h2>
+                            </div>
+                            <span class="bg-white/20 px-2.5 py-1 rounded-full text-xs font-semibold">65%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-white/25 rounded-full overflow-hidden mb-3">
+                            <div class="h-full bg-white rounded-full transition-all duration-500" style="width: 65%"></div>
+                        </div>
+                        <div class="flex justify-between items-center text-[11px] text-blue-100">
+                            <span>Sisa 17.5 km lagi</span>
+                            <button onclick="navigateTo('target')" class="underline font-semibold hover:text-white">Lihat Detail</button>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Jarak & Durasi Aktivitas (Klik untuk Rincian) -->
+                    <div class="grid grid-cols-2 gap-3.5">
+                        <button onclick="openBreakdownModal('jarak')" class="text-left bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm active:scale-[0.98] transition">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-lg bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                        <i data-lucide="route" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Jarak</span>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                            </div>
+                            <div class="text-xl font-bold">24.6 <span class="text-xs font-medium text-slate-400">km</span></div>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Minggu Ini</p>
+                        </button>
+                        <button onclick="openBreakdownModal('durasi')" class="text-left bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm active:scale-[0.98] transition">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-lg bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                        <i data-lucide="clock" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Durasi</span>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                            </div>
+                            <div class="text-xl font-bold">3j 30m</div>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Minggu Ini</p>
+                        </button>
+                    </div>
+
+                    <!-- Menu Utama (Jadwal, Target, Statistik) -->
+                    <div>
+                        <h3 class="text-sm font-bold mb-3">Menu Utama</h3>
+                        <div class="grid grid-cols-3 gap-3">
+                            <button onclick="navigateTo('jadwal')" class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex flex-col items-center gap-2 hover:border-primary/40 transition active:scale-95">
+                                <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                    <i data-lucide="calendar" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-semibold">Jadwal</span>
+                            </button>
+                            <button onclick="navigateTo('target')" class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex flex-col items-center gap-2 hover:border-primary/40 transition active:scale-95">
+                                <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                    <i data-lucide="target" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-semibold">Target</span>
+                            </button>
+                            <button onclick="navigateTo('statistik')" class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex flex-col items-center gap-2 hover:border-primary/40 transition active:scale-95">
+                                <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                    <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-semibold">Statistik</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Aktivitas Olahraga Terbaru -->
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="text-sm font-bold">Aktivitas Terbaru</h3>
+                            <button onclick="navigateTo('riwayat')" class="text-xs font-semibold text-primary">Lihat Semua</button>
+                        </div>
+                        <div class="space-y-3">
+                            ${state.history.slice(0, 2).map(item => `
+                                <div onclick="openActivityDetail(${item.id}, 'home', 'Aby')" class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex items-center justify-between cursor-pointer active:scale-[0.99] transition">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-11 h-11 rounded-2xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                            <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-bold">${item.sport}</h4>
+                                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${item.date}</p>
+                                        </div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-sm font-bold">${item.distance !== '-' ? item.distance : item.duration}</div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400">${item.distance !== '-' ? item.duration : item.pace}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openNotificationsModal() {
+            openDynamicModal(`
+                <div class="bg-white dark:bg-slate-800 rounded-t-[32px] p-6 w-full shadow-2xl page-transition max-h-[80%] flex flex-col">
+                    <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mb-4"></div>
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-base font-bold">Notifikasi</h3>
+                        <button onclick="markAllNotificationsRead()" class="text-xs font-semibold text-primary">Tandai semua dibaca</button>
+                    </div>
+                    <div class="space-y-3 overflow-y-auto no-scrollbar pb-2">
+                        ${state.notifications.map(n => `
+                            <div class="p-3.5 rounded-2xl border ${n.read ? 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700' : 'bg-primary-light/60 dark:bg-primary/15 border-primary/20'} flex items-start gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="${n.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex justify-between items-center gap-2">
+                                        <h4 class="text-xs font-bold">${n.title}</h4>
+                                        <span class="text-[10px] text-slate-400 shrink-0">${n.time}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${n.desc}</p>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button onclick="closeDynamicModal()" class="mt-4 w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-700 text-xs font-bold">Tutup</button>
+                </div>
+            `);
+        }
+
+        function markAllNotificationsRead() {
+            state.notifications.forEach(n => n.read = true);
+            state.unreadNotif = false;
+            closeDynamicModal();
+            renderHome();
+            lucide.createIcons();
+            showToast('Semua notifikasi telah dibaca');
+        }
+
+        function openBreakdownModal(type) {
+            const isJarak = type === 'jarak';
+            const title = isJarak ? 'Rincian Jarak Minggu Ini' : 'Rincian Durasi Minggu Ini';
+            const total = isJarak ? '24.6 km' : '3 jam 30 menit';
+            const items = isJarak ? state.weeklyDistanceBreakdown : state.weeklyDurationBreakdown;
+
+            openDynamicModal(`
+                <div class="bg-white dark:bg-slate-800 rounded-t-[32px] p-6 w-full shadow-2xl page-transition max-h-[80%] flex flex-col">
+                    <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mb-4"></div>
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="text-base font-bold">${title}</h3>
+                            <p class="text-xs text-slate-400">Akumulasi total: <span class="font-bold text-primary">${total}</span></p>
+                        </div>
+                        <button onclick="closeDynamicModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="space-y-2.5 overflow-y-auto no-scrollbar pb-2">
+                        ${items.map(item => `
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-700">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                        <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-sm font-semibold">${item.sport}</span>
+                                </div>
+                                <span class="text-sm font-extrabold text-primary">${item.value}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `);
+        }
+
+        // ==========================================
+        // HALAMAN 2 — PEMILIHAN OLAHRAGA (5 OLAHRAGA, TANPA REFRESH)
+        // ==========================================
+        function renderPilihOlahraga() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-8 flex flex-col min-h-full page-transition">
+                    <!-- Header -->
+                    <div class="flex items-center gap-3 mb-6">
+                        <button onclick="navigateTo('home')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <h1 class="text-lg font-bold">Pilih Jenis Olahraga</h1>
+                    </div>
+
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Pilih aktivitas olahraga yang ingin Anda lakukan hari ini untuk memulai pelacakan.</p>
+
+                    <!-- Grid Kartu Olahraga (5 Olahraga) -->
+                    <div class="grid grid-cols-2 gap-3.5 mb-8">
+                        ${state.sports.map(s => {
+                            const isSelected = state.selectedSport === s.name;
+                            return `
+                                <button onclick="selectSport('${s.name}')" data-sport="${s.name}" class="sport-card p-4 rounded-3xl border-2 text-left transition-colors duration-150 active:scale-95 ${
+                                    isSelected
+                                        ? 'border-primary bg-primary-light/60 dark:bg-primary/20 shadow-md shadow-primary/10'
+                                        : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-800 shadow-sm'
+                                }">
+                                    <div class="sport-icon w-11 h-11 rounded-2xl flex items-center justify-center mb-3 transition-colors duration-150 ${
+                                        isSelected ? 'bg-primary text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                                    }">
+                                        <i data-lucide="${s.icon}" class="w-5 h-5"></i>
+                                    </div>
+                                    <h3 class="text-sm font-bold">${s.name}</h3>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${s.desc}</p>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Tombol Mulai Sekarang -->
+                    <div class="mt-auto">
+                        <button id="btn-start-sport" onclick="handleStartSport()" class="w-full py-4 bg-primary hover:bg-primary-dark text-white rounded-2xl font-bold text-sm shadow-lg shadow-primary/30 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                            <span>Mulai Sekarang (${state.selectedSport})</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Pembaruan class CSS langsung tanpa re-render penuh (anti jeda/kedip)
+        function selectSport(name) {
+            state.selectedSport = name;
+            document.querySelectorAll('.sport-card').forEach(card => {
+                const isSelected = card.getAttribute('data-sport') === name;
+                const iconBox = card.querySelector('.sport-icon');
+
+                card.classList.toggle('border-primary', isSelected);
+                card.classList.toggle('bg-primary-light/60', isSelected);
+                card.classList.toggle('dark:bg-primary/20', isSelected);
+                card.classList.toggle('shadow-md', isSelected);
+                card.classList.toggle('shadow-primary/10', isSelected);
+                card.classList.toggle('border-slate-100', !isSelected);
+                card.classList.toggle('dark:border-slate-800', !isSelected);
+                card.classList.toggle('bg-white', !isSelected);
+                card.classList.toggle('dark:bg-slate-800', !isSelected);
+                card.classList.toggle('shadow-sm', !isSelected);
+
+                iconBox.classList.toggle('bg-primary', isSelected);
+                iconBox.classList.toggle('text-white', isSelected);
+                iconBox.classList.toggle('bg-slate-100', !isSelected);
+                iconBox.classList.toggle('dark:bg-slate-700', !isSelected);
+                iconBox.classList.toggle('text-slate-600', !isSelected);
+                iconBox.classList.toggle('dark:text-slate-300', !isSelected);
+            });
+            const label = document.querySelector('#btn-start-sport span');
+            if (label) label.innerText = `Mulai Sekarang (${name})`;
+        }
+
+        function handleStartSport() {
+            const sportObj = state.sports.find(s => s.name === state.selectedSport);
+            // Fitness langsung ke Timer tanpa izin GPS
+            if (sportObj && !sportObj.isOutdoor) {
+                startTrackingTimer(false);
+                navigateTo('fitness-timer');
+                return;
+            }
+            openLocationModal();
+        }
+
+        function openLocationModal() {
+            document.getElementById('modal-sport-name').innerText = state.selectedSport;
+            document.getElementById('location-modal').classList.remove('hidden');
+        }
+
+        function closeLocationModal() {
+            document.getElementById('location-modal').classList.add('hidden');
+        }
+
+        function grantLocationAndStart() {
+            closeLocationModal();
+            showToast('Izin lokasi diberikan. GPS aktif!');
+            startTrackingTimer(true);
+            navigateTo('gps-tracking');
+        }
+
+        // ==========================================
+        // HALAMAN 3 — GPS TRACKING & TIMER FITNESS
+        // ==========================================
+        function startTrackingTimer(isOutdoor = true) {
+            clearInterval(state.tracking.interval);
+            state.tracking.active = true;
+            state.tracking.paused = false;
+            state.tracking.seconds = 0;
+            state.tracking.distance = 0.0;
+            state.tracking.speed = 8.2;
+
+            state.tracking.interval = setInterval(() => {
+                if (!state.tracking.paused) {
+                    state.tracking.seconds++;
+                    if (isOutdoor) {
+                        state.tracking.distance += 0.0024;
+                        state.tracking.speed = (7.8 + Math.random() * 1.4).toFixed(1);
+                    }
+                    updateTrackingUI();
+                }
+            }, 1000);
+        }
+
+        function formatTime(sec) {
+            const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function updateTrackingUI() {
+            const timeEl = document.getElementById('gps-time');
+            const distEl = document.getElementById('gps-distance');
+            const speedEl = document.getElementById('gps-speed');
+            const calEl = document.getElementById('fitness-cal');
+            if (timeEl) timeEl.innerText = formatTime(state.tracking.seconds);
+            if (distEl) distEl.innerText = state.tracking.distance.toFixed(2);
+            if (speedEl) speedEl.innerText = state.tracking.speed;
+            if (calEl) calEl.innerText = Math.floor(state.tracking.seconds * 0.14);
+        }
+
+        function togglePauseTracking() {
+            state.tracking.paused = !state.tracking.paused;
+            const btn = document.getElementById('btn-pause-tracking');
+            if (state.tracking.paused) {
+                btn.innerHTML = `<i data-lucide="play" class="w-5 h-5 fill-current"></i> <span>Lanjutkan</span>`;
+                btn.classList.replace('bg-slate-900', 'bg-primary');
+                showToast('Aktivitas dijeda');
+            } else {
+                btn.innerHTML = `<i data-lucide="pause" class="w-5 h-5 fill-current"></i> <span>Jeda</span>`;
+                btn.classList.replace('bg-primary', 'bg-slate-900');
+                showToast('Aktivitas dilanjutkan');
+            }
+            lucide.createIcons();
+        }
+
+        function finishTracking() {
+            clearInterval(state.tracking.interval);
+            state.tracking.active = false;
+            const sportObj = state.sports.find(s => s.name === state.selectedSport);
+            const isOutdoor = sportObj ? sportObj.isOutdoor : true;
+            const mins = Math.max(1, Math.round(state.tracking.seconds / 60));
+
+            state.history.unshift({
+                id: Date.now(),
+                sport: state.selectedSport,
+                icon: sportObj ? sportObj.icon : 'activity',
+                date: 'Hari ini • Baru saja',
+                distance: isOutdoor ? `${state.tracking.distance.toFixed(2)} km` : '-',
+                duration: `${mins} mnt`,
+                pace: isOutdoor ? '6:30 /km' : `${Math.max(10, Math.floor(state.tracking.seconds * 0.14))} kkal`,
+                calories: `${Math.max(10, Math.floor(state.tracking.seconds * 0.14))} kkal`
+            });
+
+            showToast(`Aktivitas ${state.selectedSport} disimpan!`);
+            navigateTo('riwayat');
+        }
+
+        function renderGPSTracking() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="relative h-full flex flex-col page-transition">
+                    <div class="relative flex-1 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <svg class="w-full h-full object-cover" viewBox="0 0 390 520" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="390" height="520" fill="${state.darkMode ? '#1e293b' : '#eef2f6'}"/>
+                            <path d="M-10 80 L400 120 M-10 240 L400 200 M-10 380 L400 420 M100 -10 L140 530 M260 -10 L220 530" stroke="${state.darkMode ? '#334155' : '#ffffff'}" stroke-width="14"/>
+                            <path d="M40 160 Q180 120 340 280" stroke="${state.darkMode ? '#334155' : '#e2e8f0'}" stroke-width="8" fill="none"/>
+                            <rect x="20" y="130" width="75" height="90" rx="16" fill="${state.darkMode ? '#064e3b' : '#dcfce7'}" opacity="0.7"/>
+                            <rect x="255" y="250" width="110" height="110" rx="20" fill="${state.darkMode ? '#064e3b' : '#dcfce7'}" opacity="0.7"/>
+                            <path d="M85 410 C 110 330, 180 350, 195 265 C 210 185, 290 210, 265 130" fill="none" stroke="#1769D2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="85" cy="410" r="7" fill="#1769D2" stroke="#ffffff" stroke-width="3"/>
+                        </svg>
+
+                        <div class="absolute top-[115px] left-[251px] w-7 h-7 flex items-center justify-center">
+                            <div class="gps-pulse w-full h-full relative flex items-center justify-center">
+                                <div class="w-4 h-4 bg-primary border-2 border-white rounded-full shadow-md z-10"></div>
+                            </div>
+                        </div>
+
+                        <div class="absolute top-4 left-4 right-4 flex justify-between items-center">
+                            <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3.5 py-2 rounded-full shadow-md flex items-center gap-2 text-xs font-bold">
+                                <span class="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse"></span>
+                                <span>GPS Terhubung • ${state.selectedSport}</span>
+                            </div>
+                            <button onclick="navigateTo('pilih-olahraga')" class="w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 shadow-md flex items-center justify-center">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-t-[32px] -mt-6 relative z-10 px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(0,0,0,0.08)]">
+                        <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-5"></div>
+
+                        <div class="text-center mb-5">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Jarak Tempuh</p>
+                            <div class="text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-1">
+                                <span id="gps-distance">${state.tracking.distance.toFixed(2)}</span>
+                                <span class="text-lg font-bold text-primary">km</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 py-4 border-y border-slate-100 dark:border-slate-800 mb-6">
+                            <div class="text-center border-r border-slate-100 dark:border-slate-800">
+                                <p class="text-[11px] font-medium text-slate-400 mb-1">DURASI</p>
+                                <p id="gps-time" class="text-xl font-bold tabular-nums">${formatTime(state.tracking.seconds)}</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-[11px] font-medium text-slate-400 mb-1">KECEPATAN (KM/J)</p>
+                                <p id="gps-speed" class="text-xl font-bold tabular-nums">${state.tracking.speed}</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3.5">
+                            <button id="btn-pause-tracking" onclick="togglePauseTracking()" class="py-3.5 bg-slate-900 dark:bg-slate-700 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition active:scale-95">
+                                <i data-lucide="pause" class="w-5 h-5 fill-current"></i>
+                                <span>Jeda</span>
+                            </button>
+                            <button onclick="finishTracking()" class="py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition active:scale-95">
+                                <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                                <span>Akhiri Aktivitas</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderFitnessTimer() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-6 pt-4 pb-8 flex flex-col justify-between min-h-full page-transition">
+                    <div class="flex items-center justify-between">
+                        <div class="bg-primary-light dark:bg-primary/20 text-primary px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-2">
+                            <i data-lucide="dumbbell" class="w-4 h-4"></i>
+                            <span>Fitness • Latihan Kekuatan</span>
+                        </div>
+                        <button onclick="navigateTo('pilih-olahraga')" class="w-9 h-9 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="text-center space-y-6 my-auto">
+                        <div class="w-56 h-56 rounded-full border-[10px] border-primary-light dark:border-primary/20 flex flex-col items-center justify-center mx-auto shadow-inner">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Durasi Latihan</p>
+                            <p id="gps-time" class="text-4xl font-extrabold tabular-nums text-primary">${formatTime(state.tracking.seconds)}</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 px-8 py-4 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm inline-block">
+                            <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Estimasi Kalori</p>
+                            <p class="text-2xl font-extrabold mt-0.5"><span id="fitness-cal">0</span> <span class="text-sm font-semibold text-slate-400">kkal</span></p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3.5">
+                        <button id="btn-pause-tracking" onclick="togglePauseTracking()" class="py-3.5 bg-slate-900 dark:bg-slate-700 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition active:scale-95">
+                            <i data-lucide="pause" class="w-5 h-5 fill-current"></i>
+                            <span>Jeda</span>
+                        </button>
+                        <button onclick="finishTracking()" class="py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition active:scale-95">
+                            <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                            <span>Akhiri Aktivitas</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // HALAMAN 4 — JADWAL OLAHRAGA (+ TAMBAH JADWAL)
+        // ==========================================
+        function renderJadwal() {
+            const days = [
+                { label: 'Sen', num: '19' }, { label: 'Sel', num: '20' }, { label: 'Rab', num: '21' },
+                { label: 'Kam', num: '22' }, { label: 'Jum', num: '23' }, { label: 'Sab', num: '24' }, { label: 'Min', num: '25' }
+            ];
+            const filtered = state.schedules.filter(s => s.day === state.selectedScheduleDay);
+
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <button onclick="navigateTo('home')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                            </button>
+                            <h1 class="text-lg font-bold">Jadwal Olahraga</h1>
+                        </div>
+                        <button onclick="openAddScheduleModal()" class="w-10 h-10 rounded-full bg-primary text-white shadow-md shadow-primary/30 flex items-center justify-center active:scale-95 transition">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 p-3 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex justify-between">
+                        ${days.map(d => {
+                            const active = d.label === state.selectedScheduleDay;
+                            return `
+                                <button onclick="selectScheduleDay('${d.label}')" class="flex flex-col items-center py-2.5 px-2.5 rounded-2xl transition ${
+                                    active ? 'bg-primary text-white shadow-md shadow-primary/25' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                }">
+                                    <span class="text-[10px] font-medium mb-1">${d.label}</span>
+                                    <span class="text-sm font-bold">${d.num}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm font-bold mb-3">Agenda Hari ${state.selectedScheduleDay}</h3>
+                        ${filtered.length > 0 ? `
+                            <div class="space-y-3">
+                                ${filtered.map(item => `
+                                    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm">
+                                        <div class="flex justify-between items-start mb-2">
+                                            <div class="flex items-center gap-2.5">
+                                                <div class="w-9 h-9 rounded-xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                                    <i data-lucide="calendar-clock" class="w-4.5 h-4.5"></i>
+                                                </div>
+                                                <div>
+                                                    <h4 class="text-sm font-bold">${item.sport}</h4>
+                                                    <p class="text-xs text-primary font-semibold">${item.time}</p>
+                                                </div>
+                                            </div>
+                                            <span class="text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-full">${item.status}</span>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-700/50">
+                                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                                            <span>${item.location}</span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : `
+                            <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl text-center border border-dashed border-slate-300 dark:border-slate-700">
+                                <i data-lucide="calendar-x" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+                                <p class="text-xs font-medium text-slate-500">Belum ada jadwal olahraga di hari ini.</p>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectScheduleDay(day) {
+            state.selectedScheduleDay = day;
+            renderJadwal();
+            lucide.createIcons();
+        }
+
+        function openAddScheduleModal() {
+            openDynamicModal(`
+                <div class="bg-white dark:bg-slate-800 rounded-t-[32px] p-6 w-full shadow-2xl page-transition space-y-4">
+                    <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto"></div>
+                    <h3 class="text-base font-bold">Tambah Jadwal Olahraga</h3>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="font-semibold text-slate-500">Jenis Olahraga</label>
+                            <select id="input-sched-sport" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                                ${state.sports.map(s => `<option value="${s.name}">${s.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="font-semibold text-slate-500">Hari</label>
+                                <select id="input-sched-day" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                                    ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => `<option value="${d}" ${d === state.selectedScheduleDay ? 'selected' : ''}>${d}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="font-semibold text-slate-500">Waktu</label>
+                                <input id="input-sched-time" type="text" value="06:30 WIB" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="font-semibold text-slate-500">Lokasi</label>
+                            <input id="input-sched-loc" type="text" placeholder="Contoh: Taman Kota" value="Lapangan Dadaha" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-2">
+                        <button onclick="closeDynamicModal()" class="py-3 bg-slate-100 dark:bg-slate-700 rounded-2xl text-xs font-bold">Batal</button>
+                        <button onclick="saveNewSchedule()" class="py-3 bg-primary text-white rounded-2xl text-xs font-bold">Simpan</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function saveNewSchedule() {
+            const sport = document.getElementById('input-sched-sport').value;
+            const day = document.getElementById('input-sched-day').value;
+            const time = document.getElementById('input-sched-time').value || '06:00 WIB';
+            const location = document.getElementById('input-sched-loc').value || 'Taman Kota';
+
+            state.schedules.push({ id: Date.now(), sport, day, time, location, status: 'Mendatang' });
+            state.selectedScheduleDay = day;
+            closeDynamicModal();
+            renderJadwal();
+            lucide.createIcons();
+            showToast('Jadwal berhasil ditambahkan!');
+        }
+
+        // ==========================================
+        // HALAMAN 5 — TARGET OLAHRAGA (+ TAMBAH TARGET)
+        // ==========================================
+        function renderTarget() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <button onclick="navigateTo('home')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                            </button>
+                            <h1 class="text-lg font-bold">Target Olahraga</h1>
+                        </div>
+                        <button onclick="openAddTargetModal()" class="w-10 h-10 rounded-full bg-primary text-white shadow-md shadow-primary/30 flex items-center justify-center active:scale-95 transition">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        ${state.targets.map(t => {
+                            const pct = Math.min(100, Math.round((t.current / t.goal) * 100));
+                            const isDone = pct >= 100;
+                            const radius = 26;
+                            const circumference = 2 * Math.PI * radius;
+                            const offset = circumference - (pct / 100) * circumference;
+
+                            return `
+                                <div class="bg-white dark:bg-slate-800 p-4 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex items-center gap-4">
+                                    <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+                                        <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                                            <circle cx="32" cy="32" r="${radius}" fill="none" stroke="${state.darkMode ? '#334155' : '#E8F1FC'}" stroke-width="6"/>
+                                            <circle cx="32" cy="32" r="${radius}" fill="none" stroke="${isDone ? '#10B981' : '#1769D2'}" stroke-width="6" stroke-linecap="round"
+                                                stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"/>
+                                        </svg>
+                                        <span class="absolute text-xs font-extrabold">${pct}%</span>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex justify-between items-start gap-2 mb-1">
+                                            <h3 class="text-sm font-bold truncate">${t.title}</h3>
+                                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                                                isDone ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-primary-light text-primary dark:bg-primary/20'
+                                            }">${isDone ? 'Tercapai' : 'Berjalan'}</span>
+                                        </div>
+                                        <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">${t.current} / ${t.goal} ${t.unit}</p>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">Periode: ${t.period}</p>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openAddTargetModal() {
+            openDynamicModal(`
+                <div class="bg-white dark:bg-slate-800 rounded-t-[32px] p-6 w-full shadow-2xl page-transition space-y-4">
+                    <div class="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto"></div>
+                    <h3 class="text-base font-bold">Tambah Target Olahraga</h3>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="font-semibold text-slate-500">Nama Target</label>
+                            <input id="input-tgt-title" type="text" placeholder="Contoh: Bersepeda Akhir Pekan" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="font-semibold text-slate-500">Target Angka</label>
+                                <input id="input-tgt-goal" type="number" value="25" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                            </div>
+                            <div>
+                                <label class="font-semibold text-slate-500">Satuan</label>
+                                <select id="input-tgt-unit" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                                    <option value="km">km</option>
+                                    <option value="menit">menit</option>
+                                    <option value="sesi">sesi</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="font-semibold text-slate-500">Periode</label>
+                            <select id="input-tgt-period" class="w-full mt-1 p-3 bg-slate-100 dark:bg-slate-700 rounded-2xl outline-none">
+                                <option value="Minggu Ini">Minggu Ini</option>
+                                <option value="Desember 2026">Desember 2026</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-2">
+                        <button onclick="closeDynamicModal()" class="py-3 bg-slate-100 dark:bg-slate-700 rounded-2xl text-xs font-bold">Batal</button>
+                        <button onclick="saveNewTarget()" class="py-3 bg-primary text-white rounded-2xl text-xs font-bold">Simpan Target</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function saveNewTarget() {
+            const title = document.getElementById('input-tgt-title').value || 'Target Baru';
+            const goal = parseFloat(document.getElementById('input-tgt-goal').value) || 10;
+            const unit = document.getElementById('input-tgt-unit').value;
+            const period = document.getElementById('input-tgt-period').value;
+
+            state.targets.push({ id: Date.now(), title, current: 0, goal, unit, period, status: 'Berjalan' });
+            closeDynamicModal();
+            renderTarget();
+            lucide.createIcons();
+            showToast('Target baru berhasil ditambahkan!');
+        }
+
+        // ==========================================
+        // HALAMAN 6 — STATISTIK (CHART.JS)
+        // ==========================================
+        function renderStatistik() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center gap-3">
+                        <button onclick="navigateTo('home')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <h1 class="text-lg font-bold">Statistik Aktivitas</h1>
+                    </div>
+
+                    <div class="bg-slate-200/70 dark:bg-slate-800 p-1 rounded-2xl grid grid-cols-3 gap-1">
+                        ${['mingguan', 'bulanan', 'tahunan'].map(f => `
+                            <button onclick="setStatsFilter('${f}')" class="py-2 rounded-xl text-xs font-semibold capitalize transition ${
+                                state.statsFilter === f ? 'bg-white dark:bg-slate-700 text-primary shadow-sm' : 'text-slate-500'
+                            }">${f}</button>
+                        `).join('')}
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm">
+                        <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3">Grafik Jarak Tempuh (km)</h3>
+                        <div class="h-48 w-full">
+                            <canvas id="statsChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 text-center shadow-sm">
+                            <p class="text-[10px] font-medium text-slate-400 mb-1">Total Jarak</p>
+                            <p class="text-base font-extrabold text-primary">${state.statsFilter === 'mingguan' ? '24.6' : state.statsFilter === 'bulanan' ? '98.4' : '1,120'}</p>
+                            <p class="text-[10px] text-slate-400">km</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 text-center shadow-sm">
+                            <p class="text-[10px] font-medium text-slate-400 mb-1">Total Durasi</p>
+                            <p class="text-base font-extrabold">${state.statsFilter === 'mingguan' ? '3.5' : state.statsFilter === 'bulanan' ? '14.2' : '168'}</p>
+                            <p class="text-[10px] text-slate-400">jam</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 text-center shadow-sm">
+                            <p class="text-[10px] font-medium text-slate-400 mb-1">Aktivitas</p>
+                            <p class="text-base font-extrabold">${state.statsFilter === 'mingguan' ? '5' : state.statsFilter === 'bulanan' ? '21' : '240'}</p>
+                            <p class="text-[10px] text-slate-400">sesi</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-primary-light dark:bg-primary/15 p-4 rounded-2xl flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                            <i data-lucide="trending-up" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                            Performa Anda meningkat <span class="font-bold text-primary">14% lebih baik</span> dibandingkan periode sebelumnya. Pertahankan!
+                        </p>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const ctx = document.getElementById('statsChart');
+                if (!ctx) return;
+                if (chartInstance) chartInstance.destroy();
+
+                const dataMap = {
+                    mingguan: { labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'], data: [4.2, 0, 5.1, 3.8, 0, 6.4, 5.1] },
+                    bulanan: { labels: ['Mgg 1', 'Mgg 2', 'Mgg 3', 'Mgg 4'], data: [22.4, 28.1, 23.3, 24.6] },
+                    tahunan: { labels: ['Jan', 'Mar', 'Mei', 'Jul', 'Sep', 'Nov'], data: [140, 180, 165, 210, 195, 230] }
+                };
+
+                chartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: dataMap[state.statsFilter].labels,
+                        datasets: [{
+                            data: dataMap[state.statsFilter].data,
+                            backgroundColor: '#1769D2',
+                            borderRadius: 8,
+                            barThickness: 18
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: state.darkMode ? '#334155' : '#f1f5f9' },
+                                ticks: { color: state.darkMode ? '#94a3b8' : '#64748b', font: { size: 10 } }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: state.darkMode ? '#94a3b8' : '#64748b', font: { size: 10 } }
+                            }
+                        }
+                    }
+                });
+            }, 50);
+        }
+
+        function setStatsFilter(filter) {
+            state.statsFilter = filter;
+            renderStatistik();
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // HALAMAN 7 — RIWAYAT & DETAIL AKTIVITAS
+        // ==========================================
+        function renderRiwayat() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <h1 class="text-xl font-bold pt-2">Riwayat Aktivitas</h1>
+
+                    <div class="space-y-3">
+                        ${state.history.map(item => `
+                            <div onclick="openActivityDetail(${item.id}, 'riwayat', 'Aby')" class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex items-center justify-between cursor-pointer active:scale-[0.99] transition">
+                                <div class="flex items-center gap-3.5">
+                                    <div class="w-11 h-11 rounded-2xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center shrink-0">
+                                        <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="text-sm font-bold">${item.sport}</h4>
+                                        <p class="text-[11px] text-slate-500 dark:text-slate-400">${item.date}</p>
+                                        <div class="flex items-center gap-3 mt-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                            <span>${item.distance !== '-' ? item.distance : item.pace}</span>
+                                            <span>•</span>
+                                            <span>${item.duration}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500">
+                                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openActivityDetail(id, fromPage, ownerName) {
+            state.previousPage = fromPage;
+            state.activityOwnerName = ownerName;
+            let list = state.history;
+            if (fromPage === 'profil-teman' && state.selectedFriend) {
+                list = state.selectedFriend.history;
+            }
+            state.selectedActivity = list.find(a => a.id === id) || list[0];
+            navigateTo('detail-aktivitas');
+        }
+
+        function renderDetailAktivitas() {
+            const a = state.selectedActivity;
+            if (!a) return navigateTo('riwayat');
+            const isOutdoor = a.distance !== '-';
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center gap-3">
+                        <button onclick="navigateTo('${state.previousPage}')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <div>
+                            <h1 class="text-lg font-bold leading-tight">Detail Aktivitas</h1>
+                            <p class="text-[11px] text-slate-400">${state.activityOwnerName} • ${a.date}</p>
+                        </div>
+                    </div>
+
+                    ${isOutdoor ? `
+                    <div class="h-44 rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shadow-sm">
+                        <svg class="w-full h-full" viewBox="0 0 360 180" fill="none">
+                            <rect width="360" height="180" fill="${state.darkMode ? '#1e293b' : '#eef2f6'}"/>
+                            <path d="M0 60H360M0 120H360M90 0V180M180 0V180M270 0V180" stroke="${state.darkMode ? '#334155' : '#ffffff'}" stroke-width="6"/>
+                            <path d="M55 140 C 120 120, 140 60, 210 70 S 280 50, 305 40" stroke="#1769D2" stroke-width="5" stroke-linecap="round"/>
+                            <circle cx="55" cy="140" r="6" fill="#1769D2" stroke="#ffffff" stroke-width="2"/>
+                            <circle cx="305" cy="40" r="7" fill="#1769D2" stroke="#ffffff" stroke-width="2.5"/>
+                        </svg>
+                    </div>` : ''}
+
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-2xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                <i data-lucide="${a.icon}" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold">${a.sport}</h2>
+                                <p class="text-xs text-slate-400">${a.date}</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            ${isOutdoor ? `
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50">
+                                <p class="text-[11px] text-slate-400 mb-0.5">Jarak Tempuh</p>
+                                <p class="text-base font-extrabold text-primary">${a.distance}</p>
+                            </div>
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50">
+                                <p class="text-[11px] text-slate-400 mb-0.5">Durasi</p>
+                                <p class="text-base font-extrabold">${a.duration}</p>
+                            </div>
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50">
+                                <p class="text-[11px] text-slate-400 mb-0.5">Pace / Kecepatan</p>
+                                <p class="text-base font-extrabold">${a.pace}</p>
+                            </div>
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50">
+                                <p class="text-[11px] text-slate-400 mb-0.5">Kalori Terbakar</p>
+                                <p class="text-base font-extrabold">${a.calories || '280 kkal'}</p>
+                            </div>
+                            ` : `
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50">
+                                <p class="text-[11px] text-slate-400 mb-0.5">Durasi</p>
+                                <p class="text-base font-extrabold text-primary">${a.duration}</p>
+                            </div>
+                            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50">
+                                <p class="text-[11px] text-slate-400 mb-0.5">Kalori Terbakar</p>
+                                <p class="text-base font-extrabold">${a.calories || '280 kkal'}</p>
+                            </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // HALAMAN 8 — TEMAN, PROFIL TEMAN & LIVE TRACKING
+        // ==========================================
+        function renderTeman() {
+            const query = state.friendSearchQuery.toLowerCase();
+            const filteredFriends = state.friends.filter(f =>
+                f.name.toLowerCase().includes(query) || f.username.toLowerCase().includes(query)
+            );
+
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center justify-between pt-2">
+                        <h1 class="text-xl font-bold">Teman</h1>
+                        <button onclick="openAddFriendModal()" class="w-10 h-10 rounded-full bg-primary text-white shadow-md shadow-primary/30 flex items-center justify-center active:scale-95 transition">
+                            <i data-lucide="user-plus" class="w-4.5 h-4.5"></i>
+                        </button>
+                    </div>
+
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-4 top-3.5"></i>
+                        <input type="text" value="${state.friendSearchQuery}" oninput="searchFriends(this.value)" placeholder="Cari nama atau username teman..." class="w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs focus:outline-none focus:border-primary shadow-sm">
+                    </div>
+
+                    <div class="space-y-3">
+                        ${filteredFriends.length > 0 ? filteredFriends.map(f => `
+                            <div onclick="openFriendProfile(${f.id})" class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex items-center justify-between cursor-pointer hover:border-primary/40 transition active:scale-[0.99]">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="relative shrink-0">
+                                        <div class="w-11 h-11 rounded-full ${f.color} text-white font-bold text-xs flex items-center justify-center">
+                                            ${f.avatar}
+                                        </div>
+                                        ${f.active ? `<span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full"></span>` : ''}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h4 class="text-sm font-bold truncate">${f.name}</h4>
+                                        <p class="text-xs text-primary font-medium truncate">${f.status}</p>
+                                        <p class="text-[10px] text-slate-400">${f.time}</p>
+                                    </div>
+                                </div>
+                                <button onclick="event.stopPropagation(); showToast('Memberi semangat kepada ${f.name}!')" class="px-3.5 py-1.5 bg-primary-light dark:bg-primary/20 text-primary rounded-xl text-xs font-semibold hover:bg-primary hover:text-white transition shrink-0 ml-2">
+                                    Sapa
+                                </button>
+                            </div>
+                        `).join('') : `
+                            <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl text-center border border-dashed border-slate-300 dark:border-slate-700">
+                                <i data-lucide="users" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+                                <p class="text-xs font-medium text-slate-500">Teman tidak ditemukan.</p>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function searchFriends(val) {
+            state.friendSearchQuery = val;
+            renderTeman();
+            lucide.createIcons();
+            const input = document.querySelector('#app-content input');
+            if (input) {
+                input.focus();
+                input.setSelectionRange(val.length, val.length);
+            }
+        }
+
+        function openAddFriendModal() {
+            const list = document.getElementById('suggested-friends-list');
+            if (state.suggestedFriends.length === 0) {
+                list.innerHTML = `<p class="text-xs text-center text-slate-400 py-4">Semua rekomendasi sudah ditambahkan.</p>`;
+            } else {
+                list.innerHTML = state.suggestedFriends.map(s => `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-700/50 rounded-2xl">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full ${s.color} text-white font-bold text-xs flex items-center justify-center">
+                                ${s.avatar}
+                            </div>
+                            <div>
+                                <h4 class="text-xs font-bold">${s.name}</h4>
+                                <p class="text-[10px] text-slate-400">${s.username}</p>
+                            </div>
+                        </div>
+                        <button onclick="addFriend(${s.id})" class="px-3 py-1.5 bg-primary text-white rounded-xl text-[11px] font-semibold active:scale-95 transition">
+                            + Tambah
+                        </button>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('add-friend-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAddFriendModal() {
+            document.getElementById('add-friend-modal').classList.add('hidden');
+        }
+
+        function addFriend(id) {
+            const idx = state.suggestedFriends.findIndex(s => s.id === id);
+            if (idx > -1) {
+                const newFriend = state.suggestedFriends.splice(idx, 1)[0];
+                state.friends.unshift(newFriend);
+                showToast(`${newFriend.name} ditambahkan ke teman!`);
+                openAddFriendModal();
+                renderTeman();
+                lucide.createIcons();
+            }
+        }
+
+        function openFriendProfile(id) {
+            state.selectedFriend = state.friends.find(f => f.id === id);
+            if (state.selectedFriend) navigateTo('profil-teman');
+        }
+
+        function renderProfilTeman() {
+            const f = state.selectedFriend;
+            if (!f) return navigateTo('teman');
+
+            const isLiveOutdoor = f.active && f.status.toLowerCase().includes('sedang');
+            const friendHistory = f.history || [];
+
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center gap-3">
+                        <button onclick="navigateTo('teman')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <h1 class="text-lg font-bold">Profil Teman</h1>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm text-center">
+                        <div class="relative inline-block mb-3">
+                            <div class="w-20 h-20 rounded-full ${f.color} text-white text-2xl font-extrabold flex items-center justify-center shadow-lg mx-auto">
+                                ${f.avatar}
+                            </div>
+                            ${f.active ? `<span class="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full"></span>` : ''}
+                        </div>
+                        <h2 class="text-lg font-bold">${f.name}</h2>
+                        <p class="text-xs text-slate-400 mb-1">${f.username}</p>
+                        <p class="text-xs text-primary font-semibold mb-4">${f.status}</p>
+
+                        <div class="flex flex-col gap-2">
+                            ${isLiveOutdoor ? `
+                            <button onclick="navigateTo('live-tracking-teman')" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl text-xs font-bold shadow-md flex items-center justify-center gap-2 active:scale-95 transition">
+                                <i data-lucide="map-pin" class="w-4 h-4"></i> Lihat Lokasi Live
+                            </button>` : ''}
+                            <button onclick="showToast('Semangat terkirim ke ${f.name}!')" class="w-full py-2.5 bg-primary text-white rounded-2xl text-xs font-bold shadow-md shadow-primary/25 active:scale-95 transition">
+                                Sapa / Kirim Semangat
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Riwayat Aktivitas Teman (Bisa diklik untuk Detail) -->
+                    <div>
+                        <h3 class="text-sm font-bold mb-3">Riwayat Aktivitas ${f.name.split(' ')[0]}</h3>
+                        <div class="space-y-3">
+                            ${friendHistory.map(h => `
+                                <div onclick="openActivityDetail(${h.id}, 'profil-teman', '${f.name}')" class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex items-center justify-between cursor-pointer active:scale-[0.99] transition">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-xl bg-primary-light dark:bg-primary/20 text-primary flex items-center justify-center">
+                                            <i data-lucide="${h.icon}" class="w-5 h-5"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-bold">${h.sport}</h4>
+                                            <p class="text-[11px] text-slate-400">${h.date}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <div class="text-right">
+                                            <div class="text-sm font-bold">${h.distance !== '-' ? h.distance : h.duration}</div>
+                                            <div class="text-[11px] text-slate-400">${h.distance !== '-' ? h.duration : 'Latihan'}</div>
+                                        </div>
+                                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Live Tracking Teman (Hanya posisi saat ini tanpa rute demi privasi)
+        function renderLiveTrackingTeman() {
+            const f = state.selectedFriend;
+            if (!f) return navigateTo('teman');
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="relative h-full flex flex-col page-transition">
+                    <div class="relative flex-1 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <svg class="w-full h-full object-cover" viewBox="0 0 390 560" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="390" height="560" fill="${state.darkMode ? '#1e293b' : '#eef2f6'}"/>
+                            <path d="M-20 100 L410 130 M-20 260 L410 220 M-20 420 L410 450 M110 -20 L140 580 M270 -20 L230 580" stroke="${state.darkMode ? '#334155' : '#ffffff'}" stroke-width="14"/>
+                            <rect x="20" y="150" width="75" height="90" rx="16" fill="${state.darkMode ? '#064e3b' : '#dcfce7'}" opacity="0.7"/>
+                            <rect x="255" y="270" width="110" height="110" rx="20" fill="${state.darkMode ? '#064e3b' : '#dcfce7'}" opacity="0.7"/>
+                        </svg>
+
+                        <!-- Posisi Teman Saat Ini (Tanpa Garis Rute) -->
+                        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                            <div class="gps-pulse-green w-12 h-12 relative flex items-center justify-center">
+                                <div class="w-10 h-10 bg-emerald-500 border-2 border-white rounded-full shadow-lg flex items-center justify-center text-white text-xs font-extrabold z-10">
+                                    ${f.avatar}
+                                </div>
+                            </div>
+                            <span class="mt-2 px-2.5 py-0.5 bg-white/95 dark:bg-slate-900/95 rounded-full text-[10px] font-bold shadow-md">
+                                ${f.name}
+                            </span>
+                        </div>
+
+                        <!-- Tombol Kembali & Status GPS -->
+                        <div class="absolute top-4 left-4 right-4 flex justify-between items-center">
+                            <button onclick="navigateTo('profil-teman')" class="w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 shadow-md flex items-center justify-center">
+                                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                            </button>
+                            <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 py-1.5 rounded-full shadow-md flex items-center gap-1.5 text-[11px] font-bold">
+                                <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                                <span>GPS Aktif</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-t-[32px] -mt-6 relative z-10 px-6 pt-5 pb-8 shadow-[0_-10px_30px_rgba(0,0,0,0.08)] space-y-4">
+                        <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-1 mb-1"></div>
+
+                        <div>
+                            <h3 class="text-base font-bold">${f.name} • ${f.status}</h3>
+                            <p class="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                                <i data-lucide="map-pin" class="w-3 h-3 text-emerald-500"></i>
+                                <span>Sekitar Jl. HZ Mustofa • Diperbarui baru saja</span>
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                                <p class="text-[10px] text-slate-400 font-medium">Durasi</p>
+                                <p class="text-sm font-extrabold mt-0.5">${f.history && f.history[0] ? f.history[0].duration : '30 mnt'}</p>
+                            </div>
+                            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                                <p class="text-[10px] text-slate-400 font-medium">Jarak Tempuh</p>
+                                <p class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">${f.history && f.history[0] && f.history[0].distance !== '-' ? f.history[0].distance : '5.2 km'}</p>
+                            </div>
+                        </div>
+
+                        <button onclick="showToast('Semangat terkirim ke ${f.name}!')" class="w-full py-3 bg-primary hover:bg-primary-dark text-white rounded-2xl text-xs font-bold shadow-md shadow-primary/25 flex items-center justify-center gap-2 active:scale-95 transition">
+                            <i data-lucide="heart" class="w-4 h-4"></i>
+                            <span>Sapa / Kirim Semangat</span>
+                        </button>
+
+                        <p class="text-[10px] text-slate-400 flex items-center justify-center gap-1.5 pt-0.5">
+                            <i data-lucide="lock" class="w-3 h-3"></i>
+                            <span>Hanya posisi saat ini • Jejak rute disembunyikan</span>
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // HALAMAN 9 — PROFIL & PENGATURAN
+        // ==========================================
+        function renderProfil() {
+            const content = document.getElementById('app-content');
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <h1 class="text-xl font-bold pt-2">Profil</h1>
+
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-full bg-primary text-white text-xl font-extrabold flex items-center justify-center shadow-md shadow-primary/30 shrink-0">
+                            AB
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h2 class="text-base font-bold truncate">Aby</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">aby@sihealt.id</p>
+                            <button onclick="showToast('Halaman Edit Profil dibuka')" class="mt-2 px-3 py-1 bg-primary-light dark:bg-primary/20 text-primary rounded-lg text-[11px] font-bold">
+                                Edit Profil
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+                        <button onclick="toggleDarkMode()" class="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                                    <i data-lucide="${state.darkMode ? 'moon' : 'sun'}" class="w-4.5 h-4.5"></i>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-semibold">Tampilan Aplikasi</div>
+                                    <div class="text-[11px] text-slate-400">${state.darkMode ? 'Dark Mode Aktif' : 'Light Mode Aktif'}</div>
+                                </div>
+                            </div>
+                            <div class="w-11 h-6 rounded-full p-1 transition ${state.darkMode ? 'bg-primary' : 'bg-slate-300'}">
+                                <div class="w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${state.darkMode ? 'translate-x-5' : ''}"></div>
+                            </div>
+                        </button>
+
+                        <button onclick="navigateTo('pengaturan')" class="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                                    <i data-lucide="settings" class="w-4.5 h-4.5"></i>
+                                </div>
+                                <span class="text-sm font-semibold">Pengaturan</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+
+                        <button onclick="showToast('SIHEALT v1.0 - Proyek RPL')" class="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                                    <i data-lucide="info" class="w-4.5 h-4.5"></i>
+                                </div>
+                                <span class="text-sm font-semibold">Tentang Aplikasi</span>
+                            </div>
+                            <span class="text-xs text-slate-400">v1.0</span>
+                        </button>
+                    </div>
+
+                    <button onclick="showToast('Anda telah keluar dari akun Aby')" class="w-full py-3.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-red-100 transition">
+                        <i data-lucide="log-out" class="w-4.5 h-4.5"></i>
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderPengaturan() {
+            const content = document.getElementById('app-content');
+            const toggleRow = (key, icon, title, desc) => `
+                <button onclick="state.settings['${key}']=!state.settings['${key}']; renderPengaturan(); lucide.createIcons(); showToast('${title} ' + (state.settings['${key}'] ? 'diaktifkan' : 'dinonaktifkan'));" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                    <div class="flex items-center gap-3 pr-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-primary shrink-0">
+                            <i data-lucide="${icon}" class="w-4.5 h-4.5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold truncate">${title}</p>
+                            <p class="text-[11px] text-slate-400 leading-snug">${desc}</p>
+                        </div>
+                    </div>
+                    <div class="w-11 h-6 rounded-full p-1 transition shrink-0 ${state.settings[key] ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-600'}">
+                        <div class="w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${state.settings[key] ? 'translate-x-5' : ''}"></div>
+                    </div>
+                </button>
+            `;
+
+            content.innerHTML = `
+                <div class="px-5 pt-2 pb-6 space-y-5 page-transition">
+                    <div class="flex items-center gap-3">
+                        <button onclick="navigateTo('profil')" class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <h1 class="text-lg font-bold">Pengaturan</h1>
+                    </div>
+
+                    <!-- Kategori Aktivitas & Notifikasi -->
+                    <div class="space-y-2">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">Aktivitas & Notifikasi</p>
+                        <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+                            ${toggleRow('notifPush', 'bell', 'Notifikasi Jadwal', 'Pengingat sebelum jadwal olahraga dimulai')}
+                            ${toggleRow('voiceGuide', 'volume-2', 'Suara Panduan GPS', 'Info jarak tempuh setiap kilometer')}
+                            ${toggleRow('unitKm', 'ruler', 'Satuan Kilometer', 'Gunakan km untuk pelacakan jarak')}
+                        </div>
+                    </div>
+
+                    <!-- Kategori Privasi & Keamanan -->
+                    <div class="space-y-2">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">Privasi & Akun</p>
+                        <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700/70 shadow-sm divide-y divide-slate-100 dark:divide-slate-700/60 overflow-hidden">
+                            ${toggleRow('shareLiveLocation', 'map-pin', 'Bagikan Lokasi Live', 'Hanya posisi saat ini tanpa jejak rute')}
+                            <button onclick="showToast('Membuka pengaturan kata sandi')" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                                        <i data-lucide="lock" class="w-4.5 h-4.5"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-semibold">Ubah Kata Sandi</p>
+                                        <p class="text-[11px] text-slate-400">Keamanan akun Aby</p>
+                                    </div>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                            </button>
+                            <button onclick="showToast('Bahasa aktif: Bahasa Indonesia')" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                                        <i data-lucide="globe" class="w-4.5 h-4.5"></i>
+                                    </div>
+                                    <p class="text-sm font-semibold">Bahasa</p>
+                                </div>
+                                <span class="text-xs font-medium text-slate-400">Indonesia</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Inisialisasi Halaman Awal
+        window.onload = function() {
+            navigateTo('home');
+        };
+    </script>
+</body>
+</html>
